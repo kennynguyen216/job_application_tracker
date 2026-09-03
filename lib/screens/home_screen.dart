@@ -60,6 +60,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _delete(JobApplication application) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete application?'),
+        content: Text(
+          'Remove ${application.company} from your job application list?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     final index = applications.indexOf(application);
     setState(() => applications.remove(application));
     await widget.storage.saveApplications(applications);

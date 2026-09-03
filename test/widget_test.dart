@@ -48,4 +48,31 @@ void main() {
     expect(find.text('Developer'), findsOneWidget);
     expect(find.text('Acme'), findsOneWidget);
   });
+
+  testWidgets('deletes an application after confirmation', (tester) async {
+    await tester.pumpWidget(
+      JobApplicationTracker(storage: MemoryStorageService()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('add-job')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('company-field')), 'Acme');
+    await tester.enterText(
+      find.byKey(const Key('position-field')),
+      'Developer',
+    );
+    await tester.tap(find.byKey(const Key('save-application')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete application?'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Track your first application'), findsOneWidget);
+  });
 }
