@@ -21,7 +21,7 @@ class JobApplicationTracker extends StatelessWidget {
     theme: ThemeData(
       useMaterial3: true,
       splashFactory: InkRipple.splashFactory,
-      scaffoldBackgroundColor: const Color(0xFFF4F6FA),
+      scaffoldBackgroundColor: const Color(0xFFE7F3FF),
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color(0xFF3454D1),
         primary: const Color(0xFF3454D1),
@@ -202,45 +202,43 @@ class _Header extends StatelessWidget {
   final int count;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.center,
     children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'MY JOB SEARCH',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: const Color(0xFF3454D1),
-                letterSpacing: 1.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              'Job Application\nTracker',
-              style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.w900, height: 1.05),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '$count applications saved',
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
-          ],
-        ),
-      ),
       Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE7EBFF),
-          borderRadius: BorderRadius.circular(18),
+        padding: const EdgeInsets.all(12),
+        decoration: const BoxDecoration(
+          color: Color(0xFFD6E7FF),
+          shape: BoxShape.circle,
         ),
         child: const Icon(
           Icons.work_outline_rounded,
-          size: 30,
+          size: 28,
           color: Color(0xFF3454D1),
         ),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        'MY JOB SEARCH',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: const Color(0xFF3454D1),
+          letterSpacing: 1.5,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        'Job Application Tracker',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineMedium
+            ?.copyWith(fontWeight: FontWeight.w900, height: 1.05),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        '$count applications saved',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Colors.grey.shade600),
       ),
     ],
   );
