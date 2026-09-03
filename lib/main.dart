@@ -139,7 +139,13 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 100),
             sliver: SliverList.list(
               children: [
-                _Header(count: applications.length),
+                _Header(
+                  count: applications.length,
+                  onAbout: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AboutScreen()),
+                  ),
+                ),
                 const SizedBox(height: 24),
                 _SummaryRow(applications: applications),
                 const SizedBox(height: 26),
@@ -198,47 +204,63 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.count});
+  const _Header({required this.count, required this.onAbout});
   final int count;
+  final VoidCallback onAbout;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.center,
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.topCenter,
     children: [
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: const BoxDecoration(
-          color: Color(0xFFD6E7FF),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(
-          Icons.work_outline_rounded,
-          size: 28,
-          color: Color(0xFF3454D1),
-        ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: const BoxDecoration(
+              color: Color(0xFFD6E7FF),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.work_outline_rounded,
+              size: 28,
+              color: Color(0xFF3454D1),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'MY JOB SEARCH',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: const Color(0xFF3454D1),
+              letterSpacing: 1.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Job Application Tracker',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(fontWeight: FontWeight.w900, height: 1.05),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$count applications saved',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+        ],
       ),
-      const SizedBox(height: 10),
-      Text(
-        'MY JOB SEARCH',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          color: const Color(0xFF3454D1),
-          letterSpacing: 1.5,
-          fontWeight: FontWeight.w800,
+      Positioned(
+        top: 0,
+        right: 0,
+        child: IconButton.filledTonal(
+          key: const Key('open-about'),
+          tooltip: 'About this app',
+          onPressed: onAbout,
+          icon: const Icon(Icons.info_outline_rounded),
         ),
-      ),
-      const SizedBox(height: 5),
-      Text(
-        'Job Application Tracker',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.headlineMedium
-            ?.copyWith(fontWeight: FontWeight.w900, height: 1.05),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        '$count applications saved',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.grey.shade600),
       ),
     ],
   );
@@ -467,6 +489,127 @@ class EmptyState extends StatelessWidget {
               label: const Text('Add job'),
             ),
           ],
+        ],
+      ),
+    ),
+  );
+}
+
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('About'),
+      centerTitle: true,
+      backgroundColor: Colors.transparent,
+    ),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+        children: [
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: const BoxDecoration(
+                color: Color(0xFFD6E7FF),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.work_outline_rounded,
+                size: 42,
+                color: Color(0xFF3454D1),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Job Application Tracker',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'A simple way to organize your job search and keep every opportunity in one place.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade700, height: 1.45),
+          ),
+          const SizedBox(height: 24),
+          const _AboutCard(
+            icon: Icons.add_task_rounded,
+            title: 'Track every application',
+            description: 'Save the company, position, date, status, and job posting link.',
+          ),
+          const SizedBox(height: 12),
+          const _AboutCard(
+            icon: Icons.filter_alt_outlined,
+            title: 'Stay organized',
+            description: 'Filter by Interested, Applied, Online Assessment, Interview, Offer, or Rejected.',
+          ),
+          const SizedBox(height: 12),
+          const _AboutCard(
+            icon: Icons.lock_outline_rounded,
+            title: 'Private and offline',
+            description: 'Your application data is stored locally on this device. No account or internet connection is required.',
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Version 1.0.0',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Colors.grey.shade600),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _AboutCard extends StatelessWidget {
+  const _AboutCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD6E7FF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: const Color(0xFF3454D1)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  description,
+                  style: TextStyle(color: Colors.grey.shade700, height: 1.4),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     ),

@@ -29,6 +29,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Track your first application'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-about')));
+    await tester.pumpAndSettle();
+    expect(find.text('Private and offline'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('add-job')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('company-field')), 'Acme');
