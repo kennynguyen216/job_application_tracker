@@ -1,122 +1,662 @@
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'models/job_application.dart';
+import 'services/storage_service.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final storage = StorageService();
+  await storage.initialize();
+  runApp(JobApplicationTracker(storage: storage));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class JobApplicationTracker extends StatelessWidget {
+  const JobApplicationTracker({super.key, required this.storage});
+  final StorageService storage;
 
-  // This widget is the root of your application.
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    title: 'Job Application Tracker',
+    theme: ThemeData(
+      useMaterial3: true,
+      splashFactory: InkRipple.splashFactory,
+      scaffoldBackgroundColor: const Color(0xFFF4F6FA),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3454D1),
+        primary: const Color(0xFF3454D1),
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
-  }
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        color: Colors.white,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(18)),
+        ),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
+        filled: true,
+        fillColor: Color(0xFFF4F6FA),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    ),
+    home: HomeScreen(storage: storage),
+  );
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, required this.storage});
+  final StorageService storage;
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _HomeScreenState extends State<HomeScreen> {
+  final applications = <JobApplication>[];
+  String filter = 'All';
+  bool loading = true;
 
-  void _incrementCounter() {
+  List<JobApplication> get filtered => filter == 'All'
+      ? applications
+      : applications
+            .where((application) => application.status == filter)
+            .toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final saved = await widget.storage.loadApplications();
+    if (!mounted) return;
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      applications
+        ..clear()
+        ..addAll(saved);
+      loading = false;
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+  Future<void> _openForm([JobApplication? existing]) async {
+    final result = await Navigator.push<JobApplication>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ApplicationFormScreen(application: existing),
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
+    );
+    if (result == null) return;
+    setState(() {
+      if (existing == null) {
+        applications.insert(0, result);
+      } else {
+        final index = applications.indexWhere((item) => item.id == existing.id);
+        if (index >= 0) applications[index] = result;
+      }
+    });
+    await widget.storage.saveApplications(applications);
+  }
+
+  Future<void> _delete(JobApplication application) async {
+    final index = applications.indexOf(application);
+    setState(() => applications.remove(application));
+    await widget.storage.saveApplications(applications);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${application.company} deleted'),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () {
+              setState(() => applications.insert(index, application));
+              widget.storage.saveApplications(applications);
+            },
+          ),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    floatingActionButton: FloatingActionButton.extended(
+      key: const Key('add-job'),
+      onPressed: _openForm,
+      icon: const Icon(Icons.add_rounded),
+      label: const Text('Add job'),
+    ),
+    body: SafeArea(
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 100),
+            sliver: SliverList.list(
+              children: [
+                _Header(count: applications.length),
+                const SizedBox(height: 24),
+                _SummaryRow(applications: applications),
+                const SizedBox(height: 26),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Applications',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    DropdownButton<String>(
+                      key: const Key('status-filter'),
+                      value: filter,
+                      underline: const SizedBox.shrink(),
+                      borderRadius: BorderRadius.circular(14),
+                      items: ['All', ...applicationStatuses]
+                          .map(
+                            (status) => DropdownMenuItem(
+                              value: status,
+                              child: Text(status),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) => setState(() => filter = value!),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (loading)
+                  const Padding(
+                    padding: EdgeInsets.all(50),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (filtered.isEmpty)
+                  EmptyState(filtered: filter != 'All', onAdd: _openForm)
+                else
+                  ...filtered.map(
+                    (application) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: ApplicationCard(
+                        application: application,
+                        onEdit: () => _openForm(application),
+                        onDelete: () => _delete(application),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
         child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('You have pushed the button this many times:'),
             Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+              'MY JOB SEARCH',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: const Color(0xFF3454D1),
+                letterSpacing: 1.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Job Application\nTracker',
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontWeight: FontWeight.w900, height: 1.05),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '$count applications saved',
+              style: TextStyle(color: Colors.grey.shade600),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE7EBFF),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: const Icon(
+          Icons.work_outline_rounded,
+          size: 30,
+          color: Color(0xFF3454D1),
+        ),
+      ),
+    ],
+  );
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.applications});
+  final List<JobApplication> applications;
+
+  int count(String status) =>
+      applications.where((application) => application.status == status).length;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      _SummaryCard(
+        label: 'Applied',
+        value: count('Applied'),
+        color: const Color(0xFF3454D1),
+      ),
+      const SizedBox(width: 9),
+      _SummaryCard(
+        label: 'Interviews',
+        value: count('Interview'),
+        color: const Color(0xFFD27716),
+      ),
+      const SizedBox(width: 9),
+      _SummaryCard(
+        label: 'Offers',
+        value: count('Offer'),
+        color: const Color(0xFF17815D),
+      ),
+    ],
+  );
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+  final String label;
+  final int value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(height: 9),
+            Text(
+              '$value',
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w900),
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class ApplicationCard extends StatelessWidget {
+  const ApplicationCard({
+    super.key,
+    required this.application,
+    required this.onEdit,
+    required this.onDelete,
+  });
+  final JobApplication application;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    key: Key('application-${application.id}'),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 15, 7, 15),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: const Color(0xFFE7EBFF),
+            foregroundColor: const Color(0xFF3454D1),
+            child: Text(
+              application.company.characters.first.toUpperCase(),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  application.position,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  application.company,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.grey.shade600),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 5,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    StatusChip(status: application.status),
+                    Text(
+                      application.dateApplied,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) => value == 'edit' ? onEdit() : onDelete(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('Edit')),
+              PopupMenuItem(value: 'delete', child: Text('Delete')),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class StatusChip extends StatelessWidget {
+  const StatusChip({super.key, required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = switch (status) {
+      'Interested' => const Color(0xFF6D55B1),
+      'Online Assessment' => const Color(0xFF22798F),
+      'Interview' => const Color(0xFFB5680F),
+      'Offer' => const Color(0xFF167653),
+      'Rejected' => const Color(0xFFB44141),
+      _ => const Color(0xFF3454D1),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .11),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.filtered, required this.onAdd});
+  final bool filtered;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 42),
+      child: Column(
+        children: [
+          const CircleAvatar(
+            radius: 33,
+            backgroundColor: Color(0xFFE7EBFF),
+            child: Icon(
+              Icons.work_history_outlined,
+              size: 34,
+              color: Color(0xFF3454D1),
+            ),
+          ),
+          const SizedBox(height: 15),
+          Text(
+            filtered ? 'No applications found' : 'Track your first application',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            filtered
+                ? 'Choose another status to see more results.'
+                : 'Keep every opportunity, date, and status in one place.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+          if (!filtered) ...[
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Add job'),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
+class ApplicationFormScreen extends StatefulWidget {
+  const ApplicationFormScreen({super.key, this.application});
+  final JobApplication? application;
+
+  @override
+  State<ApplicationFormScreen> createState() => _ApplicationFormScreenState();
+}
+
+class _ApplicationFormScreenState extends State<ApplicationFormScreen> {
+  final formKey = GlobalKey<FormState>();
+  late final TextEditingController company;
+  late final TextEditingController position;
+  late final TextEditingController url;
+  late DateTime date;
+  late String status;
+
+  @override
+  void initState() {
+    super.initState();
+    final application = widget.application;
+    company = TextEditingController(text: application?.company ?? '');
+    position = TextEditingController(text: application?.position ?? '');
+    url = TextEditingController(text: application?.url ?? '');
+    date = DateTime.tryParse(application?.dateApplied ?? '') ?? DateTime.now();
+    status = application?.status ?? 'Applied';
+  }
+
+  @override
+  void dispose() {
+    company.dispose();
+    position.dispose();
+    url.dispose();
+    super.dispose();
+  }
+
+  Future<void> _selectDate() async {
+    final result = await showDatePicker(
+      context: context,
+      initialDate: date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (result != null) setState(() => date = result);
+  }
+
+  String get formattedDate =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  void _save() {
+    if (!formKey.currentState!.validate()) return;
+    Navigator.pop(
+      context,
+      JobApplication(
+        id:
+            widget.application?.id ??
+            DateTime.now().microsecondsSinceEpoch.toString(),
+        company: company.text.trim(),
+        position: position.text.trim(),
+        dateApplied: formattedDate,
+        status: status,
+        url: url.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        widget.application == null ? 'Add application' : 'Edit application',
+      ),
+      backgroundColor: Colors.transparent,
+    ),
+    body: SafeArea(
+      child: Form(
+        key: formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
+          children: [
+            Text(
+              'Opportunity details',
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              'Add the information you want to remember.',
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 24),
+            _AppField(
+              key: const Key('company-field'),
+              controller: company,
+              label: 'Company name',
+              icon: Icons.business_outlined,
+              requiredMessage: 'Enter a company name',
+            ),
+            const SizedBox(height: 13),
+            _AppField(
+              key: const Key('position-field'),
+              controller: position,
+              label: 'Position',
+              icon: Icons.badge_outlined,
+              requiredMessage: 'Enter a position',
+            ),
+            const SizedBox(height: 13),
+            DropdownButtonFormField<String>(
+              initialValue: status,
+              decoration: const InputDecoration(
+                labelText: 'Status',
+                prefixIcon: Icon(Icons.track_changes_outlined),
+              ),
+              items: applicationStatuses
+                  .map(
+                    (item) => DropdownMenuItem(value: item, child: Text(item)),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => status = value!),
+            ),
+            const SizedBox(height: 13),
+            InkWell(
+              onTap: _selectDate,
+              borderRadius: BorderRadius.circular(14),
+              child: InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Date applied',
+                  prefixIcon: Icon(Icons.calendar_today_outlined),
+                ),
+                child: Text(formattedDate),
+              ),
+            ),
+            const SizedBox(height: 13),
+            _AppField(
+              controller: url,
+              label: 'Job URL (optional)',
+              icon: Icons.link_rounded,
+              keyboardType: TextInputType.url,
+            ),
+            const SizedBox(height: 25),
+            FilledButton(
+              key: const Key('save-application'),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+              onPressed: _save,
+              child: Text(
+                widget.application == null
+                    ? 'Save application'
+                    : 'Save changes',
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _AppField extends StatelessWidget {
+  const _AppField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.icon,
+    this.requiredMessage,
+    this.keyboardType,
+  });
+  final TextEditingController controller;
+  final String label;
+  final IconData icon;
+  final String? requiredMessage;
+  final TextInputType? keyboardType;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    controller: controller,
+    keyboardType: keyboardType,
+    textCapitalization: TextCapitalization.words,
+    decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+    validator: requiredMessage == null
+        ? null
+        : (value) =>
+              value == null || value.trim().isEmpty ? requiredMessage : null,
+  );
 }
